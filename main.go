@@ -3,15 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
-	"fmt"
-	"io"
 	"os"
-	"strings"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/fang"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/ansi/parser"
 	"github.com/spf13/cobra"
 )
@@ -33,260 +28,46 @@ func main() {
 	}
 }
 
-func cmd() *cobra.Command {
-	root := &cobra.Command{
-		Use:   "sequin",
-		Short: "Human-readable ANSI sequences",
-		Args:  cobra.ArbitraryArgs,
-		Example: `
-# Explain sequences from STDIN:
-printf '\x1b[m' | sequin
+func cmd() *cobra.Command { _ = "STUB: not implemented"; return nil }
 
-# Explain sequences from a file:
-sequin <file
+func process(w *colorprofile.Writer, in []byte) error { _ = "STUB: not implemented"; return nil }
 
-# Run a command and explain its output:
-sequin -- some command to execute
-	`,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			w := colorprofile.NewWriter(cmd.OutOrStdout(), os.Environ())
-			var in []byte
-			var err error
-			if len(args) == 0 {
-				in, err = io.ReadAll(cmd.InOrStdin())
-			} else {
-				in, err = executeCommand(cmd.Context(), args)
-			}
-			if err != nil {
-				return err
-			}
-			return process(w, in)
-		},
-	}
-	root.Flags().BoolVarP(&raw, "raw", "r", false, "raw mode (no explanation)")
-	return root
-}
+// Trim introducers and terminators
+// CSI
 
-func process(w *colorprofile.Writer, in []byte) error {
-	var t theme
-	switch strings.ToLower(os.Getenv("SEQUIN_THEME")) {
-	case "ansi", "carlos", "secret_carlos", "matchy":
-		t = base16Theme(false)
-	default:
-		hasDarkBG := lipgloss.HasDarkBackground(os.Stdin, os.Stdout)
-		t = charmTheme(hasDarkBG)
-	}
+// DCS
 
-	t.IsRaw = raw
+// OSC
 
-	seqPrint := func(kind string, seq []byte) {
-		s := fmt.Sprintf("%q", seq)
-		s = strings.TrimPrefix(s, `"`)
-		s = strings.TrimSuffix(s, `"`)
-		if raw {
-			_, _ = fmt.Fprint(w, t.kindStyle(kind).Render(s))
-			return
-		}
+// BEL
 
-		// Trim introducers and terminators
-		// CSI
-		s = strings.TrimPrefix(s, "\\x9b")
-		s = strings.TrimPrefix(s, "\\x1b[")
-		// DCS
-		s = strings.TrimPrefix(s, "\\x90")
-		s = strings.TrimPrefix(s, "\\x1bP")
-		// OSC
-		s = strings.TrimPrefix(s, "\\x9d")
-		s = strings.TrimPrefix(s, "\\x1b]")
-		// BEL
-		if !bytes.Equal(seq, []byte{ansi.BEL}) {
-			// Remove only if not a literal bell
-			s = strings.TrimSuffix(s, "\\a")
-		}
-		// SOS
-		s = strings.TrimPrefix(s, "\\x98")
-		s = strings.TrimPrefix(s, "\\x1bX")
-		// PM
-		s = strings.TrimPrefix(s, "\\x9e")
-		s = strings.TrimPrefix(s, "\\x1b^")
-		// APC
-		s = strings.TrimPrefix(s, "\\x9f")
-		s = strings.TrimPrefix(s, "\\x1b_")
-		// ESC
-		if !bytes.Equal(seq, []byte{ansi.ESC}) {
-			// Remove only if not a standalone ESC
-			s = strings.TrimPrefix(s, "\\x1b")
-		}
-		// ST
-		if !bytes.Equal(seq, []byte{ansi.ST}) {
-			// Remove only if accompanied by a sequence introducer
-			s = strings.TrimSuffix(s, "\\x9c")
-		}
-		s = strings.TrimSuffix(s, "\\x1b\\\\")
+// Remove only if not a literal bell
 
-		_, _ = fmt.Fprintf(w, "%s", t.kindStyle(kind))
+// SOS
 
-		switch kind {
-		case "Ctrl":
-			_, _ = fmt.Fprintf(
-				w,
-				"%s%s%s\n",
-				t.sequence.Render(s),
-				t.separator,
-				t.explanation.Render(ctrlCodes[seq[0]]),
-			)
+// PM
 
-		case "PM":
-			_, _ = fmt.Fprintf(
-				w,
-				"%s%s\n",
-				t.separator,
-				t.explanation.Render(fmt.Sprintf("Privacy message %q", s)),
-			)
+// APC
 
-		case "SOS":
-			_, _ = fmt.Fprintf(
-				w,
-				"%s%s\n",
-				t.separator,
-				t.explanation.Render(fmt.Sprintf("Control string %q", s)),
-			)
+// ESC
 
-		case "":
-			_, _ = fmt.Fprintf(
-				w,
-				"%s%sUnknown %q\n",
-				t.sequence.Render(s),
-				t.separator,
-				seq,
-			)
+// Remove only if not a standalone ESC
 
-		default:
-			// For sequences with own handlers print only the kind and the sequence.
-			// Explanation will be provided by handlers themselves:
-			_, _ = fmt.Fprintf(
-				w,
-				"%s%s",
-				t.sequence.Render(s),
-				t.separator,
-			)
-		}
-	}
+// ST
 
-	flushPrint := func() {
-		if buf.Len() == 0 {
-			return
-		}
-		if raw {
-			_, _ = fmt.Fprint(w, t.kindStyle("Text").Render(buf.String()))
-		} else {
-			_, _ = fmt.Fprintf(w, "%s%s\n", t.kindStyle("text"), t.text.Render(buf.String()))
-		}
+// Remove only if accompanied by a sequence introducer
 
-		buf.Reset()
-	}
+// For sequences with own handlers print only the kind and the sequence.
+// Explanation will be provided by handlers themselves:
 
-	handle := func(reg map[int]handlerFn, p *ansi.Parser) {
-		if raw {
-			return
-		}
+//nolint: godox
+// TODO: Kitty graphics.
 
-		handler, ok := reg[p.Command()]
-		if !ok {
-			_, _ = fmt.Fprintln(w, t.error.Render(errUnhandled.Error()))
-			return
-		}
-		out, err := handler(p)
-		if err != nil {
-			_, _ = fmt.Fprintln(w, t.error.Render(err.Error()))
-			return
-		}
-		_, _ = fmt.Fprintln(w, t.explanation.Render(out))
-	}
+// just an ESC
 
-	var state byte
-	p := ansi.GetParser()
-	defer ansi.PutParser(p)
+// control code
 
-	for len(in) > 0 {
-		seq, width, n, newState := ansi.DecodeSequence(in, state, p)
-
-		switch {
-		case ansi.HasCsiPrefix(seq):
-			flushPrint()
-			seqPrint("CSI", seq)
-			handle(csiHandlers, p)
-
-		case ansi.HasDcsPrefix(seq):
-			flushPrint()
-			seqPrint("DCS", seq)
-			handle(dcsHandlers, p)
-
-		case ansi.HasOscPrefix(seq):
-			flushPrint()
-			seqPrint("OSC", seq)
-			handle(oscHandlers, p)
-
-		case ansi.HasPmPrefix(seq):
-			flushPrint()
-			seqPrint("PM", seq)
-
-		case ansi.HasSosPrefix(seq):
-			flushPrint()
-			seqPrint("SOS", seq)
-
-		case ansi.HasApcPrefix(seq):
-			flushPrint()
-			seqPrint("APC", seq)
-
-			switch {
-			case ansi.HasPrefix(p.Data(), []byte("G")):
-				//nolint: godox
-				// TODO: Kitty graphics.
-			}
-
-			_, _ = fmt.Fprintln(w)
-
-		case ansi.HasEscPrefix(seq):
-			flushPrint()
-
-			if len(seq) == 1 && !raw {
-				// just an ESC
-				_, _ = fmt.Fprintf(
-					w,
-					"%s%s%s%s\n",
-					t.kindStyle("Ctrl"),
-					t.sequence.Render("ESC"),
-					t.separator,
-					t.explanation.Render("Escape"),
-				)
-				break
-			}
-
-			seqPrint("ESC", seq)
-			handle(escHandler, p)
-
-		case width == 0 && len(seq) == 1:
-			flushPrint()
-			// control code
-			seqPrint("Ctrl", seq)
-
-		case width > 0:
-			// Text
-			buf.WriteString(t.explanation.Render(string(seq)))
-
-		default:
-			flushPrint()
-			seqPrint("", seq)
-		}
-
-		in = in[n:]
-		state = newState
-	}
-
-	flushPrint()
-	return nil
-}
+// Text
 
 var ctrlCodes = map[byte]string{
 	// C0

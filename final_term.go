@@ -2,39 +2,8 @@
 package main
 
 import (
-	"bytes"
-	"fmt"
-
 	"github.com/charmbracelet/x/ansi"
 )
 
 //nolint:mnd
-func handleFinalTerm(p *ansi.Parser) (string, error) {
-	parts := bytes.Split(p.Data(), []byte{';'})
-
-	if len(parts) < 2 {
-		return "", errInvalid
-	}
-
-	if len(parts[1]) != 1 {
-		return "", errInvalid
-	}
-
-	var buf string
-	switch parts[1][0] {
-	case 'A':
-		buf += "Prompt start"
-	case 'B':
-		buf += "Command start"
-	case 'C':
-		buf += "Command executed"
-	case 'D':
-		buf += "Command finished"
-		if len(parts) > 2 && len(parts[2]) > 1 {
-			buf += fmt.Sprintf(", exit code: %s", string(parts[2]))
-		}
-	default:
-		return "", errInvalid
-	}
-	return buf, nil
-}
+func handleFinalTerm(p *ansi.Parser) (string, error) { _ = "STUB: not implemented"; return "", nil }

@@ -1,19 +1,10 @@
 package main
 
 import (
-	"bytes"
-	"fmt"
-
 	"github.com/charmbracelet/x/ansi"
 )
 
 //nolint:mnd
-func handlePointerShape(p *ansi.Parser) (string, error) {
-	parts := bytes.Split(p.Data(), []byte{';'})
-	if len(parts) != 2 {
-		// Invalid, ignore
-		return "", errInvalid
-	}
+func handlePointerShape(p *ansi.Parser) (string, error) { _ = "STUB: not implemented"; return "", nil }
 
-	return fmt.Sprintf("Set pointer shape to %q", parts[1]), nil
-}
+// Invalid, ignore

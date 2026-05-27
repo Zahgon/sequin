@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/charmbracelet/x/ansi"
 )
@@ -91,15 +90,9 @@ var (
 
 type handlerFn = func(*ansi.Parser) (string, error)
 
-func printf(format string, v ...any) handlerFn { //nolint:unparam
-	return func(*ansi.Parser) (string, error) {
-		return fmt.Sprintf(format, v...), nil
-	}
+func printf(format string, v ...any) handlerFn {
+	_ = "STUB: not implemented" //nolint:unparam
+	return *new(handlerFn)
 }
 
-func default1(i int) int {
-	if i == 0 {
-		return 1
-	}
-	return i
-}
+func default1(i int) int { _ = "STUB: not implemented"; return 0 }
